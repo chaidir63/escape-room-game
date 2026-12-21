@@ -1,124 +1,22 @@
-// The game's rules and state, with no drawing and no browser in it: the player's paddle, the
-// pool of falling blocks and coins, spawning, collisions, score, lives and level. step() advances
-// one fixed step and returns what happened as bit flags, so the caller can react without the
-// world knowing about screens or sound. Nothing here allocates after createWorld returns.
-import { BLOCK, COIN, FIELD, LEVEL, LIVES, PLAYER, POOL_SIZE } from './config.js';
-
-export const KIND_BLOCK = 0;
-export const KIND_COIN = 1;
-
-export const EVENT_HIT = 1;
-export const EVENT_COIN = 2;
-export const EVENT_OVER = 4;
-
-function overlaps(a, b) {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+import {deriveVariant} from './variants.js';
+import {createTide,turnTide,updateTide,inBalanceBand} from './tide.js';
+import {createLocks,confirmKeypad,floatCrate,collectFloatingKey,useKey,crankDoor,updateLocks} from './locks.js';
+import {createInventory,collect,updateInventory} from './inventory.js';
+export function createRoom(seed){return {variant:deriveVariant(seed),tide:createTide(.50),locks:createLocks(),inventory:createInventory(),entry:'',state:{elapsed:0,moves:0,wheelAngle:0,wheelVelocity:0,keypadOpen:false,stall:0,errors:0,hints:0},feedback:{toast:'Click the gauge. The room is its own instruction book.',ttl:6,hint:'',shake:0,phase:0,pickup:null},reduced:false};}
+export function roomHint(g){if(!g.inventory.note)return 'Read the four brass digits from top to bottom.';if(!g.locks.keypad)return 'Click LOCK 1; enter the four gauge digits.';if(!g.locks.crate)return 'Raise the wheel to 80% water. Click the crate on its shelf.';if(!g.locks.doorKey)return 'At 36–74% water, take the key; click the door to use it.';return 'Fit the crank on the door. Align water with the green band, then Space.';}
+export function act(g,type,value){const {state:s,locks:l,inventory:i,tide:t,feedback:f}=g;if(l.doorOpen)return 'click';s.moves++;let message='',sound='click',progress=false;
+ if(type==='note'){progress=collect(i,'note');message='GAUGE NOTE: read brass digits TOP → BOTTOM.';if(progress)f.pickup={x:200,y:380,item:'note',life:1};}
+ if(type==='panel'){s.keypadOpen=true;message='Enter the gauge reading. Esc closes this panel.';}
+ if(type==='digit'){if(g.entry.length<4)g.entry+=value;sound='beep';}
+ if(type==='clear')g.entry=g.entry.slice(0,-1);
+ if(type==='confirm'){if(confirmKeypad(l,g.variant,g.entry)){s.keypadOpen=false;progress=true;message='Chain released. The sluice wheel is free.';}else{message='Wrong code. Read the brass digits top to bottom.';s.errors++;f.shake=.7;}sound='clunk';}
+ if(type==='wheel'){if(l.cabinet){turnTide(t,value);s.wheelVelocity=value*5;sound='wheel';message=value>0?'Tide rising':'Tide falling';}else message='LOCK 1 holds the wheel chain.';}
+ if(type==='crate'){const hadCrank=i.crank;if(floatCrate(l,i,t)){progress=true;sound='clunk';if(hadCrank){message='The iron crate is already open and empty.';}else if(i.crank){message='Crank recovered from the open floated crate.';f.pickup={x:780,y:280,item:'crank',life:1};}else message='Iron crate opened. The brass crank is inside.';}else message='The sealed iron crate floats. Raise it to the shelf.';}
+ if(type==='key'){if(!i.key&&!l.doorKey&&collectFloatingKey(l,i,t)){progress=true;sound='splash';message='Brass key caught at the hook.';f.pickup={x:882,y:Math.max(300,582-t.level*350-16),item:'key',life:1};}else message='Catch the key at mid tide (36–74%).';}
+ if(type==='select'){i.selected=value;message=value==='note'?'GAUGE NOTE: read brass markers TOP → BOTTOM.':value==='lantern'?'The lantern lights the gauge and brass fittings.':value.toUpperCase()+' selected';}
+ if(type==='door'){sound='clunk';if(!l.doorKey){progress=useKey(l,i);message=progress?'Key lock released. Fit the crank.':'Bring the floating brass key to the door.';}else if(i.crank&&!l.crankFit){l.crankFit=true;progress=true;message='Crank fitted. Match the green balance band.';}else if(l.crankFit){const r=crankDoor(l,i,t,g.variant);if(r==='open'){progress=true;message='The tide gives way.';sound='success';}else{message=r==='high'?'Pressure jam. Lower the tide.':'Too low. Raise the tide into the green band.';s.errors++;f.shake=.8;}}else message='Recover the crank from the floated crate.';}
+ if(type==='hint'){s.hints++;f.hint=roomHint(g);}
+ if(progress){s.stall=0;f.hint='';i.pop=1;}f.toast=message;f.ttl=3;return sound;
 }
-
-export function createWorld(random) {
-  const player = { x: 0, y: FIELD.groundY - PLAYER.height, width: PLAYER.width, height: PLAYER.height, invulnerable: 0 };
-  const items = [];
-  for (let index = 0; index < POOL_SIZE; index += 1) {
-    items.push({ active: false, kind: KIND_BLOCK, x: 0, y: 0, width: 0, height: 0, speed: 0 });
-  }
-  const state = { player, items, score: 0, lives: LIVES, level: 1, elapsed: 0, blockTimer: 0, coinTimer: 0 };
-
-  function reset() {
-    player.x = (FIELD.width - player.width) / 2;
-    player.invulnerable = 0;
-    for (const item of items) item.active = false;
-    state.score = 0;
-    state.lives = LIVES;
-    state.level = 1;
-    state.elapsed = 0;
-    state.blockTimer = BLOCK.interval;
-    state.coinTimer = COIN.interval;
-  }
-
-  function freeItem() {
-    for (let index = 0; index < items.length; index += 1) if (!items[index].active) return items[index];
-    return null;
-  }
-
-  function spawnBlock() {
-    const item = freeItem();
-    if (item === null) return;
-    item.active = true;
-    item.kind = KIND_BLOCK;
-    item.width = BLOCK.minWidth + random() * (BLOCK.maxWidth - BLOCK.minWidth);
-    item.height = BLOCK.height;
-    item.x = random() * (FIELD.width - item.width);
-    item.y = -item.height;
-    item.speed = BLOCK.speed + BLOCK.speedPerLevel * (state.level - 1) + random() * BLOCK.speedJitter;
-  }
-
-  function spawnCoin() {
-    const item = freeItem();
-    if (item === null) return;
-    item.active = true;
-    item.kind = KIND_COIN;
-    item.width = COIN.size;
-    item.height = COIN.size;
-    item.x = random() * (FIELD.width - item.width);
-    item.y = -item.height;
-    item.speed = COIN.speed + COIN.speedPerLevel * (state.level - 1);
-  }
-
-  function blockInterval() {
-    return Math.max(BLOCK.minInterval, BLOCK.interval * BLOCK.intervalScale ** (state.level - 1));
-  }
-
-  /**
-   * One fixed step. `direction` is -1, 0 or 1 (left, still, right). With `harmless` set (the title
-   * screen's backdrop) things fall but nothing touches the player and nothing scores.
-   */
-  function step(dt, direction, harmless) {
-    let events = 0;
-    state.elapsed += dt;
-    state.level = Math.min(LEVEL.max, 1 + Math.floor(state.elapsed / LEVEL.seconds));
-
-    player.x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * dt));
-    if (player.invulnerable > 0) player.invulnerable = Math.max(0, player.invulnerable - dt);
-
-    state.blockTimer -= dt;
-    if (state.blockTimer <= 0) {
-      spawnBlock();
-      state.blockTimer += blockInterval();
-    }
-    state.coinTimer -= dt;
-    if (state.coinTimer <= 0) {
-      spawnCoin();
-      state.coinTimer += COIN.interval + random() * COIN.intervalJitter;
-    }
-
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item.active) continue;
-      item.y += item.speed * dt;
-      if (item.y > FIELD.groundY) {
-        item.active = false;
-        if (item.kind === KIND_BLOCK && !harmless) state.score += BLOCK.dodgePoints;
-        continue;
-      }
-      if (harmless || !overlaps(item, player)) continue;
-      if (item.kind === KIND_COIN) {
-        item.active = false;
-        state.score += COIN.points;
-        events |= EVENT_COIN;
-      } else if (player.invulnerable === 0) {
-        item.active = false;
-        state.lives -= 1;
-        player.invulnerable = PLAYER.invulnerable;
-        events |= EVENT_HIT;
-        if (state.lives === 0) {
-          events |= EVENT_OVER;
-          break;
-        }
-      }
-    }
-    return events;
-  }
-
-  reset();
-  return { state, reset, step };
-}
+export function advanceRoom(g,dt){const s=g.state;if(!g.locks.doorOpen){s.elapsed+=dt;s.stall+=dt;updateTide(g.tide,dt);}s.wheelAngle+=s.wheelVelocity*dt;s.wheelVelocity*=Math.exp(-4*dt);updateLocks(g.locks,dt);updateInventory(g.inventory,dt);g.feedback.phase+=dt;g.feedback.shake=Math.max(0,g.feedback.shake-dt*2);g.feedback.ttl-=dt;if(g.feedback.ttl<=0)g.feedback.toast='';if(s.stall>=25&&!g.locks.doorOpen&&!g.feedback.hint){g.feedback.hint=roomHint(g);s.hints++;}if(g.feedback.pickup){g.feedback.pickup.life-=dt*1.6;if(g.feedback.pickup.life<=0)g.feedback.pickup=null;}g.step=!g.inventory.note?0:!g.locks.keypad?1:!g.locks.crate?2:!inBalanceBand(g.tide,g.variant)||!g.locks.crankFit?3:4;}
+export function grade(g){return g.state.errors===0&&g.state.hints===0?'A · Unassisted':g.state.errors<4?'B · Steady hand':'C · Persistent';}
