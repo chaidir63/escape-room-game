@@ -1,8 +1,8 @@
 # The Cartographer's Vault: Turn the Compass, Crank the Counterweight — 8 Bearings, 1,000 Codes
 
-[![make.fun competition badge](https://make.fun/badges/best-escape-room-game-20261221-1600/chaidir63/escape-room-game/badge.svg)](https://make.fun/best-escape-room-game-20261221-1600)
-[![make.fun rank](https://make.fun/badges/best-escape-room-game-20261221-1600/chaidir63/escape-room-game/rank.svg)](https://make.fun/best-escape-room-game-20261221-1600)
-[![make.fun reward](https://make.fun/badges/best-escape-room-game-20261221-1600/chaidir63/escape-room-game/reward.svg)](https://make.fun/best-escape-room-game-20261221-1600)
+[![make.fun](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
+[![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/chaidir63/escape-room-game/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
+[![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/chaidir63/escape-room-game/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600)
 
 ## How to play
 
