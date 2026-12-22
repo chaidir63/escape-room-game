@@ -1,10 +1,11 @@
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
 const sourceDir = fileURLToPath(new URL('.', import.meta.url));
 const outputDir = resolve(process.env.MAKEFUN_OUTPUT_DIR || '/output');
+const screenshotCount = readdirSync(resolve(sourceDir, 'screenshots')).length;
 
 mkdirSync(outputDir, { recursive: true });
 for (const name of ['game', 'screenshots']) {
@@ -19,4 +20,4 @@ writeFileSync(resolve(outputDir, 'dossier.json'), buildDossier(outputDir, {
   game_path_max_bytes: 1000,
 }));
 
-console.log(`Ready: The Cartographer's Vault hand-in at ${outputDir}`);
+console.log(`Ready: The Cartographer's Vault hand-in at ${outputDir} (${screenshotCount} screenshots copied)`);
