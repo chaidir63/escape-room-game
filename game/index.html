@@ -1,1 +1,293 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TIDELOCK: Flood the Room, Float the Key — 1,296 Rising-Tide Escapes</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07171b}canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}</style></head><body><canvas id="game" aria-label="Tidelock escape room. Read the gauge, enter its code, raise and balance the tide, and open the sluice door."></canvas><script type="module" src="./src/game-main.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280,height=720">
+<title>The Cartographer's Vault</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a1a1a;font-family:'Georgia',serif;display:flex;align-items:center;justify-content:center;}
+#game{width:1280px;height:720px;position:relative;overflow:hidden;background:#2a2a2a;transform-origin:center center;}
+#title{position:absolute;top:8px;left:12px;font-size:28px;color:#c4a44f;letter-spacing:2px;text-shadow:1px 1px 2px #000;z-index:10;}
+#vaults-strip{position:absolute;top:8px;right:12px;font-size:16px;color:#8a8070;z-index:10;}
+#lock-pips{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:12px;z-index:10;}
+.pip{width:28px;height:28px;border-radius:50%;border:3px solid #5a5a4a;background:#2a2a2a;transition:all 0.4s;}
+.pip.active{background:#c4a44f;border-color:#e8d080;box-shadow:0 0 10px #c4a44f66;}
+#poem{position:absolute;top:42px;left:50%;transform:translateX(-50%);font-size:17px;color:#e8d8a8;text-align:center;width:470px;line-height:1.5;text-shadow:0 0 8px #000000aa;z-index:5;letter-spacing:1px;background:rgba(20,18,14,0.7);border:1px solid #3a3528;border-radius:4px;padding:10px 16px;}
+#map{position:absolute;top:48px;left:12px;width:420px;height:248px;border:4px solid #5a4a2a;background:#3a3528;border-radius:4px;cursor:pointer;z-index:4;}
+#map-inner{position:relative;width:100%;height:100%;}
+.map-grid{position:absolute;width:100%;height:100%;background:repeating-linear-gradient(0deg,#4a4535 0px,#4a4535 1px,transparent 1px,transparent 40px),repeating-linear-gradient(90deg,#4a4535 0px,#4a4535 1px,transparent 1px,transparent 40px);opacity:0.3;}
+.map-numeral{position:absolute;font-size:72px;font-weight:bold;color:#c4a44f;text-shadow:0 0 12px #000000aa;cursor:pointer;transition:transform 0.2s;}
+.map-numeral:hover{transform:scale(1.15);}
+.map-numeral.taken{opacity:0.3;pointer-events:none;}
+#compass{position:absolute;top:150px;left:475px;width:310px;height:310px;z-index:4;}
+#compass svg{width:100%;height:100%;}
+.needle-group{transform-origin:170px 170px;transition:transform 0.6s cubic-bezier(0.4,0,0.2,1);}
+#bearing-name{position:absolute;top:468px;left:475px;font-size:26px;color:#e8d080;text-align:center;width:310px;text-shadow:0 0 8px #c4a44f66;font-weight:bold;z-index:5;}
+#compass-btns{position:absolute;top:512px;left:560px;display:flex;gap:8px;z-index:5;}
+.comp-btn{width:60px;height:60px;background:#3a3528;border:3px solid #5a4a2a;color:#c4a44f;font-size:24px;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+.comp-btn:hover{background:#5a4a2a;border-color:#c4a44f;}
+#vault-door{position:absolute;top:48px;right:12px;width:380px;height:560px;border:6px solid #5a4a2a;background:#2a2520;border-radius:4px;z-index:4;display:flex;flex-direction:column;align-items:center;}
+#door-label{font-size:18px;color:#8a7a5a;margin-top:6px;letter-spacing:2px;}
+#door-visual{position:relative;width:260px;height:340px;margin-top:8px;border:3px solid #3a3028;background:#1a1510;border-radius:4px;overflow:hidden;}
+.door-panel{position:absolute;width:110px;height:155px;border:2px solid #4a3a2a;background:linear-gradient(135deg,#2a2520 0%,#1a1815 50%,#2a2520 100%);border-radius:2px;}
+.door-panel-left{left:6px;top:4px;}
+.door-panel-right{right:6px;top:4px;}
+.door-panel-left-bot{left:6px;bottom:4px;}
+.door-panel-right-bot{right:6px;bottom:4px;}
+.door-chain{position:absolute;width:8px;background:linear-gradient(#6a6050,#3a3528,#6a6050);border-radius:4px;}
+.door-chain-l{left:2px;top:0;height:100%;}
+.door-chain-r{right:2px;top:0;height:100%;}
+.door-chain-l::after,.door-chain-r::after{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:#5a5040;border:2px solid #7a7060;transform:translateX(-4px);}
+.door-chain-l::after{top:-4px;}
+.door-chain-r::after{top:-4px;left:6px;}
+.door-chain-l::before,.door-chain-r::before{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:#5a5040;border:2px solid #7a7060;transform:translateX(-4px);bottom:-4px;}
+.door-chain-r::before{left:6px;}
+.door-wheel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70px;height:70px;border:4px solid #6a5a3a;border-radius:50%;background:transparent;z-index:2;}
+.door-wheel::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#6a5a3a;border:2px solid #8a7a5a;}
+.door-wheel-spoke{position:absolute;top:50%;left:50%;width:58px;height:4px;background:linear-gradient(#7a6a4a,#5a4a2a);transform-origin:center;transform:translate(-50%,-50%);}
+#vault-portal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:60px;height:80px;background:#080604;border:2px solid #1a1510;border-radius:4px;z-index:1;transition:all 1s;}
+#vault-portal.open{background:#c4a44f33;border-color:#c4a44f;box-shadow:0 0 40px #c4a44f44;width:200px;height:240px;}
+#counterweight-track{position:absolute;right:14px;top:0;height:340px;width:4px;background:#2a2520;border:1px solid #3a3028;}
+#counterweight{width:28px;height:20px;background:linear-gradient(#6a5a4a,#3a3028);border:2px solid #5a4a2a;position:absolute;right:10px;top:10px;transition:top 0.3s;z-index:3;}
+#counterweight::before{content:'';position:absolute;top:-4px;left:50%;transform:translateX(-50%);width:20px;height:8px;background:#5a4a2a;border-radius:2px 2px 0 0;}
+#gauge-panel{width:340px;height:90px;background:#1a1a18;border:3px solid #5a4a2a;margin-top:12px;border-radius:4px;position:relative;display:flex;align-items:center;justify-content:center;}
+#gauge-canvas{width:100%;height:100%;}
+#door-status{font-size:16px;color:#8a7a5a;margin-top:8px;text-align:center;}
+#door-status.open{color:#c4a44f;font-weight:bold;}
+#keypad{position:absolute;bottom:12px;left:12px;width:340px;z-index:4;padding:10px 12px 12px;}
+#keypad-box{border:4px solid #5a4a2a;background:#2a2520;border-radius:4px;padding:10px 12px;}
+#keypad-label{font-size:16px;color:#8a7a5a;margin-bottom:6px;letter-spacing:1px;}
+#keypad-display{width:100%;height:32px;background:#0a0a08;border:2px solid #5a4a2a;color:#c4a44f;font-size:22px;text-align:center;line-height:32px;margin-bottom:6px;letter-spacing:6px;}
+#keypad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+.key-btn{height:36px;background:#3a3528;border:2px solid #5a4a2a;color:#c4a44f;font-size:20px;cursor:pointer;border-radius:4px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.key-btn:hover{background:#5a4a2a;}
+.key-btn:active{background:#c4a44f;color:#2a2520;}
+#keypad-actions{display:flex;gap:5px;margin-top:5px;}
+.key-action{flex:1;height:32px;background:#1a1a18;border:2px solid #5a4a2a;color:#8a7a5a;font-size:14px;cursor:pointer;border-radius:4px;}
+.key-action:hover{color:#c4a44f;background:#2a2a28;}
+#drawer{position:absolute;top:304px;left:12px;width:420px;height:60px;border:4px solid #5a4a2a;background:#2a2520;border-radius:4px;z-index:4;display:flex;align-items:center;padding:0 16px;transition:all 0.6s;cursor:pointer;}
+#drawer-text{font-size:16px;color:#6a5a4a;transition:color 0.4s;}
+#drawer.light-green{border-color:#4a8a4a;box-shadow:0 0 16px #4a8a4a44;}
+#drawer.open-drawer{background:#3a3528;}
+#drawer-content{display:none;align-items:center;gap:12px;}
+#drawer.open-drawer #drawer-content{display:flex;}
+#drawer.open-drawer #drawer-text{display:none;}
+.crank-icon{width:52px;height:52px;background:radial-gradient(#c4a44f,#6a5a3a);border-radius:50%;border:3px solid #e8d080;cursor:pointer;}
+#inventory{position:absolute;bottom:12px;left:372px;width:640px;height:80px;border:3px solid #5a4a2a;background:#1a1815;border-radius:4px;display:flex;align-items:center;justify-content:center;gap:20px;z-index:4;}
+.inv-slot{width:180px;height:64px;border:2px dashed #5a4a2a;border-radius:4px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.2s;gap:8px;padding:0 12px;}
+.inv-slot.filled{border-style:solid;border-color:#c4a44f;background:#2a2520;}
+.inv-slot.selected{border-color:#e8d080;box-shadow:0 0 12px #c4a44f88;}
+.inv-label{font-size:14px;color:#8a8070;letter-spacing:1px;}
+.inv-slot.filled .inv-label{color:#c4a44f;}
+.inv-icon{font-size:28px;}
+#hint{position:absolute;top:50px;left:50%;transform:translateX(-50%);font-size:16px;color:#e8d080;opacity:0;transition:opacity 0.5s;z-index:20;text-align:center;width:500px;text-shadow:0 0 8px #000000aa;}
+#escape-panel{position:absolute;top:0;left:0;width:100%;height:100%;background:#0a0808ee;display:none;z-index:100;flex-direction:column;align-items:center;justify-content:center;}
+#escape-panel.show{display:flex;}
+#escape-title{font-size:48px;color:#c4a44f;margin-bottom:24px;}
+#escape-stats{font-size:20px;color:#d4c8a0;line-height:2;text-align:center;}
+#shake{animation:none;}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+#lens-take{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:20px;color:#c4a44f;background:#2a2520;border:3px solid #c4a44f;padding:16px 32px;border-radius:8px;z-index:30;display:none;cursor:pointer;}
+#wheel-rotate{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70px;height:70px;border:4px solid #6a5a3a;border-radius:50%;background:transparent;z-index:3;cursor:pointer;pointer-events:none;}
+#wheel-rotate::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:#6a5a3a;border:2px solid #8a7a5a;}
+</style>
+</head>
+<body>
+<div id="game" id="shake">
+<div id="title">The Cartographer's Vault</div>
+<div id="vaults-strip">8 bearings · 1,000 codes</div>
+<div id="lock-pips"><div class="pip" id="pip0"></div><div class="pip" id="pip1"></div><div class="pip" id="pip2"></div></div>
+<div id="poem"></div>
+<div id="map" onclick="handleMapClick()"><div id="map-inner"><div class="map-grid"></div></div></div>
+<div id="compass">
+<svg viewBox="0 0 340 340">
+<circle cx="170" cy="170" r="160" fill="#2a2520" stroke="#5a4a2a" stroke-width="4"/>
+<circle cx="170" cy="170" r="130" fill="none" stroke="#3a3528" stroke-width="2"/>
+<circle cx="170" cy="170" r="100" fill="none" stroke="#3a3528" stroke-width="1" stroke-dasharray="4 4"/>
+<text x="170" y="30" text-anchor="middle" fill="#8a8070" font-size="14" font-family="Georgia">N</text>
+<text x="170" y="320" text-anchor="middle" fill="#8a8070" font-size="14" font-family="Georgia">S</text>
+<text x="310" y="175" text-anchor="middle" fill="#8a8070" font-size="14" font-family="Georgia">E</text>
+<text x="30" y="175" text-anchor="middle" fill="#8a8070" font-size="14" font-family="Georgia">W</text>
+<g class="needle-group" id="needle-group">
+<line x1="170" y1="170" x2="170" y2="45" stroke="#8a2a2a" stroke-width="10" stroke-linecap="round"/>
+<line x1="170" y1="170" x2="170" y2="295" stroke="#c4a44f" stroke-width="6" stroke-linecap="round"/>
+<polygon points="170,30 158,65 182,65" fill="#8a2a2a"/>
+<circle cx="170" cy="170" r="18" fill="#5a4a2a" stroke="#c4a44f" stroke-width="3"/>
+<circle cx="170" cy="170" r="6" fill="#c4a44f"/>
+</g>
+</svg>
+</div>
+<div id="bearing-name"></div>
+<div id="compass-btns"><button class="comp-btn" onclick="rotateCompass(-1)">&#9664;</button><button class="comp-btn" onclick="rotateCompass(1)">&#9654;</button></div>
+<div id="vault-door"><div id="door-label">VAULT DOOR</div>
+<div id="door-visual">
+<div class="door-panel door-panel-left"></div>
+<div class="door-panel door-panel-right"></div>
+<div class="door-panel door-panel-left-bot"></div>
+<div class="door-panel door-panel-right-bot"></div>
+<div class="door-chain door-chain-l"></div>
+<div class="door-chain door-chain-r"></div>
+<div id="vault-portal"></div>
+<div class="door-wheel"><div class="door-wheel-spoke" style="transform:translate(-50%,-50%) rotate(0deg)"></div><div class="door-wheel-spoke" style="transform:translate(-50%,-50%) rotate(60deg)"></div><div class="door-wheel-spoke" style="transform:translate(-50%,-50%) rotate(120deg)"></div></div>
+<div id="counterweight-track"></div>
+<div id="counterweight"></div>
+</div>
+<div id="gauge-panel"><button class="comp-btn" style="width:44px;height:44px" onclick="adjustGauge(-5)">&#8722;</button><canvas id="gauge-canvas" width="240" height="90"></canvas><button class="comp-btn" style="width:44px;height:44px" onclick="adjustGauge(5)">+</button></div>
+<div id="door-status">Sealed</div>
+</div>
+<div id="keypad"><div id="keypad-box">
+<div id="keypad-label">CODE LOCK</div>
+<div id="keypad-display"></div>
+<div id="keypad-grid">
+<button class="key-btn" onclick="keyPress('1')">1</button>
+<button class="key-btn" onclick="keyPress('2')">2</button>
+<button class="key-btn" onclick="keyPress('3')">3</button>
+<button class="key-btn" onclick="keyPress('4')">4</button>
+<button class="key-btn" onclick="keyPress('5')">5</button>
+<button class="key-btn" onclick="keyPress('6')">6</button>
+<button class="key-btn" onclick="keyPress('7')">7</button>
+<button class="key-btn" onclick="keyPress('8')">8</button>
+<button class="key-btn" onclick="keyPress('9')">9</button>
+<button class="key-btn" onclick="keyPress('0')">0</button>
+<button class="key-btn" onclick="keyPress('enter')">&#10004;</button>
+<button class="key-btn" onclick="keyPress('del')">&#9003;</button>
+</div>
+<div id="keypad-actions">
+<button class="key-action" onclick="keyPress('enter')">ENTER</button>
+<button class="key-action" onclick="keyPress('del')">CLEAR</button>
+</div>
+</div></div>
+<div id="drawer"><span id="drawer-text">Vault storage</span><div id="drawer-content"><div class="crank-icon" id="crank-item" onclick="takeCrank()" title="Crank"></div><span style="font-size:16px;color:#d4c8a0;">Brass Crank</span></div></div>
+<div id="inventory">
+<div class="inv-slot" id="slot-lens" onclick="selectSlot('lens')"><span class="inv-icon">&#128269;</span><span class="inv-label">LENS</span></div>
+<div class="inv-slot" id="slot-note" onclick="selectSlot('note')"><span class="inv-icon">&#128221;</span><span class="inv-label">NOTE</span></div>
+<div class="inv-slot" id="slot-crank" onclick="selectSlot('crank')"><span class="inv-icon">&#9881;</span><span class="inv-label">CRANK</span></div>
+</div>
+<div id="hint"></div>
+<div id="escape-panel"><div id="escape-title">ESCAPED</div><div id="escape-stats"></div></div>
+</div>
+<script>
+var SEED=parseHash('default');
+var rngState=SEED;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};}
+var rng=mulberry32(SEED);
+function parseHash(d){var p=location.search.match(/seed=([^&]*)/);return p?parseInt(p[1],10)||d:d;}
+var COMPASS_POINTS=['North','Northeast','East','Southeast','South','Southwest','West','Northwest'];
+var GAME={state:'initial',codeDigits:[],currentBearing:0,targetBearing:0,gaugeValue:50,gaugeCenter:0,gaugeHalf:0,mapsTaken:0,lockerComplete:false,drawerOpen:false,crankInInventory:false,crankSelected:false,crankAttached:false,gaugeInZone:false,doorOpen:false,totalMoves:0,totalTime:0,started:false,timerInterval:null,hintTimer:null,lockerInput:[],gaugeNeedle:50};
+function initGame(){rng=mulberry32(SEED);GAME.state='playing';GAME.codeDigits=[Math.floor(rng()*10),Math.floor(rng()*10),Math.floor(rng()*10)];GAME.currentBearing=Math.floor(rng()*8);GAME.targetBearing=Math.floor(rng()*8);GAME.gaugeCenter=Math.floor(rng()*60)+20;GAME.gaugeHalf=12;GAME.mapsTaken=0;GAME.lockerComplete=false;GAME.drawerOpen=false;GAME.crankInInventory=false;GAME.crankSelected=false;GAME.crankAttached=false;GAME.gaugeInZone=false;GAME.doorOpen=false;GAME.totalMoves=0;GAME.lockerInput=[];GAME.gaugeValue=50;GAME.started=true;
+GAME.poemText=createPoem(GAME.targetBearing);
+renderPoem();renderMapNumerals();updateCompassVisual();updateLockerDisplay();updateLockerPips();renderGauge();
+clearInterval(GAME.timerInterval);clearTimeout(GAME.hintTimer);
+GAME.timerInterval=setInterval(function(){if(GAME.started&&!GAME.doorOpen){GAME.totalTime++;}},1000);
+GAME.hintTimer=setTimeout(function(){showHint();},45000);
+resetInventoryUI();
+}
+function resetInventoryUI(){
+var slots=['lens','note','crank'];
+for(var i=0;i<slots.length;i++){var s=document.getElementById('slot-'+slots[i]);s.classList.remove('filled','selected');if(slots[i]==='note')s.innerHTML='<span class="inv-icon">&#128221;</span><span class="inv-label">NOTE</span>';else if(slots[i]==='lens')s.innerHTML='<span class="inv-icon">&#128269;</span><span class="inv-label">LENS</span>';else s.innerHTML='<span class="inv-icon">&#9881;</span><span class="inv-label">CRANK</span>';}}
+function createPoem(bearing){var poems={North:'Stand firm where starlight converges, bearing true against the darkness.',Northeast:'Follow the sun warm embrace, past the ruins and the empty space.',East:'Where dawn breaks through ancient stone, the path is yours if you are not alone.',Southeast:'Tide pulls hard to corner bright, follow warmth past fading light.',South:'Beneath the zenith burning eye, the way unwinds as stars go by.',Southwest:'Where shadows meet the setting sun, only the patient can have won.',West:'The day declines, the long road ends where twilight silver path is spun.',Northwest:'Above the clouds where frost winds blow, the hidden passage waits below.'};return poems[COMPASS_POINTS[bearing]]||poems.North;}
+function renderPoem(){document.getElementById('poem').textContent='"'+GAME.poemText+'"';}
+function renderMapNumerals(){var mapInner=document.getElementById('map-inner');var existing=mapInner.querySelectorAll('.map-numeral');for(var i=0;i<existing.length;i++)existing[i].remove();
+var positions=[[60,40],[320,55],[180,145]];
+for(var i=0;i<3;i++){var el=document.createElement('div');el.className='map-numeral'+(GAME.mapsTaken>i?' taken':'');el.textContent=GAME.codeDigits[i];el.style.left=positions[i][0]+'px';el.style.top=positions[i][1]+'px';el.id='map-num-'+i;el.onclick=(function(idx){return function(){handleMapNumeralClick(idx);};})(i);mapInner.appendChild(el);}}
+function handleMapClick(){if(GAME.mapsTaken<3&&GAME.state==='playing'){takeLens();}}
+function handleMapNumeralClick(idx){if(!GAME.mapsTaken||GAME.mapsTaken>=3)return;}
+function takeLens(){if(GAME.mapsTaken<3&&GAME.state==='playing'){GAME.mapsTaken++;var slot=document.getElementById('slot-lens');slot.classList.add('filled');slot.classList.add('selected');GAME.crankSelected=false;renderMapNumerals();GAME.totalMoves++;renderGauge();showHint('Click the map to find your lens.');}}
+function keyPress(key){if(GAME.state!=='playing')return;
+if(key==='enter'){if(GAME.lockerInput.length===3){checkCode();}return;}
+if(key==='del'){GAME.lockerInput=[];updateLockerDisplay();return;}
+if(GAME.lockerInput.length<3){GAME.lockerInput.push(parseInt(key,10));updateLockerDisplay();GAME.totalMoves++;}}
+function updateLockerDisplay(){var display='';for(var i=0;i<3;i++){display+=GAME.lockerInput[i]!==undefined?GAME.lockerInput[i]:'_';}document.getElementById('keypad-display').textContent=display;}
+function checkCode(){if(GAME.lockerInput[0]===GAME.codeDigits[0]&&GAME.lockerInput[1]===GAME.codeDigits[1]&&GAME.lockerInput[2]===GAME.codeDigits[2]){playSound('success');GAME.lockerComplete=true;GAME.totalMoves++;updateLockerPips();shakeElement(false);document.getElementById('drawer').classList.add('light-green');checkBearing();}else{playSound('fail');shakeElement(true);GAME.totalMoves++;}}
+function updateLockerPips(){if(GAME.mapsTaken>0)document.getElementById('pip0').classList.add('active');else document.getElementById('pip0').classList.remove('active');if(GAME.lockerComplete)document.getElementById('pip1').classList.add('active');else document.getElementById('pip1').classList.remove('active');if(GAME.currentBearing===GAME.targetBearing)document.getElementById('pip2').classList.add('active');else document.getElementById('pip2').classList.remove('active');}
+function shakeElement(wrong){var el=document.getElementById('game');el.style.animation='none';void el.offsetWidth;el.style.animation=wrong?'shake 0.5s ease':'none';}
+function rotateCompass(dir){if(GAME.state!=='playing')return;GAME.currentBearing=(GAME.currentBearing+dir+8)%8;GAME.totalMoves++;updateCompassVisual();checkBearing();}
+function updateCompassVisual(){var angle=(GAME.currentBearing*45);document.getElementById('needle-group').style.transform='rotate('+angle+'deg)';document.getElementById('bearing-name').textContent=COMPASS_POINTS[GAME.currentBearing];}
+function checkBearing(){if(GAME.currentBearing===GAME.targetBearing&&GAME.lockerComplete){playSound('success');GAME.drawerOpen=true;GAME.totalMoves++;document.getElementById('drawer').classList.add('open-drawer');updateLockerPips();showHint('Click the crank to retrieve it!');}}
+function takeCrank(){if(!GAME.drawerOpen)return;GAME.crankInInventory=true;GAME.totalMoves++;var slot=document.getElementById('slot-crank');slot.classList.add('filled');slot.classList.add('selected');GAME.crankSelected=true;document.getElementById('crank-item').style.display='none';showHint('Select crank, then click winch on vault door!');renderInventoryLabels();}
+function renderInventoryLabels(){var s=document.getElementById('slot-crank');s.innerHTML='<span class="inv-icon">&#9881;</span><span class="inv-label">CRANK</span>';}
+function selectSlot(slot){if(GAME.state!=='playing')return;
+document.querySelectorAll('.inv-slot').forEach(function(s){s.classList.remove('selected');});
+var slotEl=document.getElementById('slot-'+slot);slotEl.classList.add('selected');
+if(slot==='crank'&&GAME.crankInInventory){GAME.crankSelected=true;}else{GAME.crankSelected=false;}
+if(GAME.crankSelected&&GAME.crankInInventory&&!GAME.crankAttached){attachCrank();}}
+function attachCrank(){if(!GAME.crankSelected||GAME.crankAttached)return;GAME.crankAttached=true;GAME.totalMoves++;playSound('clunk');document.getElementById('door-status').textContent='Crank attached';showHint('Use the gauge to align needle into green zone!');checkGaugeZone();}
+function adjustGauge(dir){if(!GAME.crankAttached||GAME.doorOpen)return;GAME.gaugeValue+=dir;GAME.gaugeValue=Math.max(0,Math.min(100,GAME.gaugeValue));GAME.totalMoves++;renderGauge();checkGaugeZone();}
+function renderGauge(){var canvas=document.getElementById('gauge-canvas');var ctx=canvas.getContext('2d');ctx.clearRect(0,0,240,90);
+var cx=120,cy=65,r=55;
+ctx.beginPath();ctx.arc(cx,cy,r,-Math.PI,-0.0001);ctx.closePath();ctx.fillStyle='#1a1a18';ctx.fill();
+var startAngle=-Math.PI,endAngle=0;var halfRange=GAME.gaugeHalf/100*Math.PI;var centerAngle=startAngle+(GAME.gaugeCenter/100)*Math.PI;
+ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r-5,centerAngle-halfRange,centerAngle+halfRange);ctx.closePath();ctx.fillStyle='#2a5a2a';ctx.fill();ctx.strokeStyle='#4a8a4a';ctx.lineWidth=2;ctx.stroke();
+var needleAngle=startAngle+(GAME.gaugeValue/100)*Math.PI;var nx=cx+(r-10)*Math.cos(needleAngle);var ny=cy+(r-10)*Math.sin(needleAngle);
+ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(nx,ny);ctx.strokeStyle='#c4a44f';ctx.lineWidth=4;ctx.lineCap='round';ctx.stroke();
+ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.fillStyle='#c4a44f';ctx.fill();
+ctx.fillStyle='#8a8070';ctx.font='12px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+var labels=['0','','100'];for(var i=0;i<=2;i++){var la=startAngle+(i/2)*Math.PI;var lx=cx+(r-18)*Math.cos(la);var ly=cy+(r-18)*Math.sin(la);ctx.fillText(labels[i],lx,ly);}
+var zoneLabel='Zone:'+GAME.gaugeCenter+'-';ctx.font='11px Georgia';ctx.fillStyle='#4a8a4a';ctx.textAlign='center';ctx.fillText('Zone: '+GAME.gaugeCenter+' +/- '+GAME.gaugeHalf,cx,10);}
+function checkGaugeZone(){var zoneCenter=GAME.gaugeCenter;var zoneHalf=GAME.gaugeHalf;if(Math.abs(GAME.gaugeValue-zoneCenter)<=zoneHalf){if(!GAME.gaugeInZone){GAME.gaugeInZone=true;GAME.totalMoves++;playSound('success');showHint('Gauge aligned! Door opening!');
+setTimeout(function(){openDoor();},1500);}}}
+function openDoor(){GAME.doorOpen=true;GAME.totalMoves++;playSound('success');document.getElementById('vault-portal').classList.add('open');document.getElementById('door-status').textContent='OPEN';document.getElementById('door-status').classList.add('open');updateLockerPips();
+setTimeout(function(){showEscapePanel();},1000);}
+function showEscapePanel(){clearInterval(GAME.timerInterval);clearTimeout(GAME.hintTimer);GAME.started=false;
+var elapsed=GAME.totalTime;var grade=calculateGrade(elapsed,GAME.totalMoves);
+document.getElementById('escape-stats').innerHTML='Moves: '+GAME.totalMoves+'<br>Time: '+formatTime(elapsed)+'<br>Grade: '+grade;
+document.getElementById('escape-panel').classList.add('show');}
+function calculateGrade(time,moves){var score=moves*10+time;if(score<60)return 'A';if(score<100)return 'B';if(score<160)return 'C';return 'D';}
+function formatTime(s){var m=Math.floor(s/60);var sec=s%60;return m+'m '+sec+'s';}
+function showHint(text){var el=document.getElementById('hint');if(text){el.textContent=text;}else if(GAME.state==='playing'){var hints=[];if(GAME.mapsTaken===0)hints.push('Click the map to reveal the code numerals.');if(GAME.mapsTaken>0&&!GAME.lockerComplete)hints.push('Enter the 3-digit code from the map numerals.');if(GAME.mapsTaken>0&&GAME.lockerComplete&&!GAME.crankInInventory)hints.push('Match the compass bearing to the poem direction, then take the crank.');if(GAME.mapsTaken>0&&GAME.crankInInventory&&!GAME.crankAttached)hints.push('Select the crank and attach it to the winch.');if(GAME.mapsTaken>0&&GAME.crankAttached&&!GAME.gaugeInZone)hints.push('Balance the gauge needle in the green zone.');hints.push('Solve the puzzle to escape the vault.');if(hints.length>0){el.textContent='Hint: '+hints[0];}
+if(!el.textContent)el.textContent='Solve the puzzle to escape the vault.';}
+el.style.opacity='1';}
+function playSound(type){try{var ac=new(window.AudioContext||window.webkitAudioContext)();var osc=ac.createOscillator();var gain=ac.createGain();osc.connect(gain);gain.connect(ac.destination);
+if(type==='click'){osc.frequency.value=800;gain.gain.setValueAtTime(0.15,ac.currentTime);osc.start();osc.stop(ac.currentTime+0.05);}
+else if(type==='clunk'){osc.frequency.value=200;osc.type='sawtooth';gain.gain.setValueAtTime(0.2,ac.currentTime);gain.gain.exponentialRampToValueAtTime(0.01,ac.currentTime+0.15);osc.start();osc.stop(ac.currentTime+0.15);}
+else if(type==='success'){osc.frequency.value=523;osc.type='sine';gain.gain.setValueAtTime(0.2,ac.currentTime);gain.gain.exponentialRampToValueAtTime(0.01,ac.currentTime+0.4);osc.start();var o2=ac.createOscillator();var g2=ac.createGain();o2.connect(g2);g2.connect(ac.destination);o2.frequency.value=659;g2.gain.setValueAtTime(0,ac.currentTime);g2.gain.setValueAtTime(0.2,ac.currentTime+0.15);g2.gain.exponentialRampToValueAtTime(0.01,ac.currentTime+0.5);o2.start(ac.currentTime+0.15);o2.stop(ac.currentTime+0.5);}
+else if(type==='fail'){osc.frequency.value=150;osc.type='square';gain.gain.setValueAtTime(0.15,ac.currentTime);gain.gain.exponentialRampToValueAtTime(0.01,ac.currentTime+0.3);osc.start();osc.stop(ac.currentTime+0.3);}
+}catch(e){}}
+function setShotMode(mode){if(!mode)return;clearInterval(GAME.timerInterval);clearTimeout(GAME.hintTimer);GAME.started=false;document.getElementById('escape-panel').classList.remove('show');document.getElementById('vault-portal').classList.remove('open');document.getElementById('door-status').textContent='Sealed';document.getElementById('door-status').classList.remove('open');
+document.getElementById('drawer').classList.remove('open-drawer','light-green');
+document.getElementById('crank-item').style.display='block';
+resetInventoryUI();
+if(mode==='cover'){GAME.state='playing';GAME.mapsTaken=1;GAME.lockerComplete=true;GAME.currentBearing=GAME.targetBearing;GAME.crankInInventory=true;GAME.crankSelected=true;GAME.crankAttached=true;GAME.gaugeValue=GAME.gaugeCenter;GAME.gaugeInZone=true;GAME.doorOpen=true;GAME.totalMoves=5;GAME.started=false;
+GAME.gaugeCenter=Math.floor(rng()*60)+20;GAME.gaugeHalf=12;
+document.getElementById('drawer').classList.add('light-green');document.getElementById('drawer').classList.add('open-drawer');document.getElementById('vault-portal').classList.add('open');document.getElementById('door-status').textContent='OPEN';document.getElementById('door-status').classList.add('open');GAME.lockerInput=GAME.codeDigits.slice();updateLockerDisplay();
+var ls=document.getElementById('slot-lens');ls.classList.add('filled');ls.classList.add('selected');ls.innerHTML='<span class="inv-icon">&#128269;</span><span class="inv-label">LENS</span>';
+var cs=document.getElementById('slot-crank');cs.classList.add('filled');cs.classList.add('selected');cs.innerHTML='<span class="inv-icon">&#9881;</span><span class="inv-label">CRANK</span>';GAME.crankSelected=true;GAME.crankAttached=true;document.getElementById('crank-item').style.display='none';renderMapNumerals();updateLockerPips();updateCompassVisual();renderGauge();renderPoem();return;}
+if(mode==='keypad'){GAME.state='playing';GAME.mapsTaken=1;GAME.lockerComplete=false;GAME.currentBearing=GAME.targetBearing;GAME.gaugeValue=50;GAME.crankInInventory=false;GAME.crankSelected=false;GAME.crankAttached=false;GAME.gaugeInZone=false;GAME.doorOpen=false;GAME.totalMoves=3;GAME.lockerInput=[GAME.codeDigits[0],Math.floor(rng()*10),Math.floor(rng()*10)];GAME.gaugeCenter=40;GAME.gaugeHalf=12;
+var ls=document.getElementById('slot-lens');ls.classList.add('filled');ls.classList.add('selected');ls.innerHTML='<span class="inv-icon">&#128269;</span><span class="inv-label">LENS</span>';
+GAME.currentBearing=GAME.targetBearing;renderMapNumerals();updateLockerPips();updateCompassVisual();renderGauge();renderPoem();updateLockerDisplay();return;}
+if(mode==='drawer'){GAME.state='playing';GAME.mapsTaken=1;GAME.lockerComplete=true;GAME.currentBearing=GAME.targetBearing;GAME.crankInInventory=false;GAME.crankSelected=false;GAME.crankAttached=false;GAME.gaugeInZone=false;GAME.doorOpen=false;GAME.totalMoves=4;GAME.gaugeCenter=Math.floor(rng()*60)+20;GAME.gaugeHalf=12;
+document.getElementById('drawer').classList.add('light-green');document.getElementById('drawer').classList.add('open-drawer');
+var ls=document.getElementById('slot-lens');ls.classList.add('filled');ls.classList.add('selected');ls.innerHTML='<span class="inv-icon">&#128269;</span><span class="inv-label">LENS</span>';
+GAME.currentBearing=GAME.targetBearing;GAME.lockerInput=GAME.codeDigits.slice();updateLockerDisplay();renderMapNumerals();updateLockerPips();updateCompassVisual();renderGauge();renderPoem();return;}
+if(mode==='escape'){GAME.state='playing';GAME.mapsTaken=1;GAME.lockerComplete=true;GAME.currentBearing=GAME.targetBearing;GAME.crankInInventory=true;GAME.crankSelected=true;GAME.crankAttached=true;GAME.gaugeValue=GAME.gaugeCenter;GAME.gaugeInZone=true;GAME.doorOpen=true;GAME.totalMoves=8;GAME.started=false;
+GAME.gaugeCenter=Math.floor(rng()*60)+20;GAME.gaugeHalf=12;
+document.getElementById('drawer').classList.add('light-green');document.getElementById('drawer').classList.add('open-drawer');document.getElementById('vault-portal').classList.add('open');document.getElementById('door-status').textContent='OPEN';document.getElementById('door-status').classList.add('open');
+var ls=document.getElementById('slot-lens');ls.classList.add('filled');ls.classList.add('selected');ls.innerHTML='<span class="inv-icon">&#128269;</span><span class="inv-label">LENS</span>';
+var cs=document.getElementById('slot-crank');cs.classList.add('filled');cs.classList.add('selected');cs.innerHTML='<span class="inv-icon">&#9881;</span><span class="inv-label">CRANK</span>';GAME.crankSelected=true;GAME.crankAttached=true;document.getElementById('crank-item').style.display='none';GAME.lockerInput=GAME.codeDigits.slice();updateLockerDisplay();
+renderMapNumerals();updateLockerPips();updateCompassVisual();renderGauge();renderPoem();return;}
+updateLockerPips();renderGauge();updateCompassVisual();renderPoem();}
+function solveAll(){if(!GAME.started)initGame();
+GAME.state='playing';GAME.mapsTaken=1;GAME.totalMoves=1;
+var slot=document.getElementById('slot-lens');slot.classList.add('filled');slot.classList.add('selected');slot.innerHTML='<span class="inv-icon">&#128269;</span><span class="inv-label">LENS</span>';
+GAME.mapsTaken=1;
+GAME.lockerInput=[GAME.codeDigits[0],GAME.codeDigits[1],GAME.codeDigits[2]];
+GAME.totalMoves=2;checkCode();GAME.lockerComplete=true;GAME.totalMoves=3;
+GAME.currentBearing=GAME.targetBearing;updateCompassVisual();GAME.totalMoves=4;
+GAME.drawerOpen=true;GAME.crankInInventory=true;GAME.crankSelected=true;
+document.getElementById('drawer').classList.add('light-green');document.getElementById('drawer').classList.add('open-drawer');
+var cs=document.getElementById('slot-crank');cs.classList.add('filled');cs.classList.add('selected');cs.innerHTML='<span class="inv-icon">&#9881;</span><span class="inv-label">CRANK</span>';
+GAME.totalMoves=5;GAME.crankAttached=true;GAME.gaugeValue=GAME.gaugeCenter;GAME.gaugeInZone=true;
+renderGauge();GAME.totalMoves=6;
+GAME.doorOpen=true;document.getElementById('vault-portal').classList.add('open');document.getElementById('door-status').textContent='OPEN';document.getElementById('door-status').classList.add('open');updateLockerPips();
+GAME.started=false;clearInterval(GAME.timerInterval);clearTimeout(GAME.hintTimer);
+var grade=calculateGrade(GAME.totalTime,GAME.totalMoves);
+var result={escaped:true,moves:GAME.totalMoves,grade:grade,time:GAME.totalTime};
+return result;
+}
+window.addEventListener('load',function(){initGame();var m=location.search.match(/shot=([^&]*)/);if(m)setShotMode(m[1]);});
+window.__game={state:function(){return GAME.state;},solveAll:solveAll,setShotMode:setShotMode};
+window.__ready=true;
+</script>
+</body>
+</html>
